@@ -1,0 +1,94 @@
+name: Build Nova APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app/parts/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out Nova
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Rebuild the web app bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p www
+          cat app/parts/part-*.b64 | tr -d ' \r\n\t' | base64 --decode | gzip --decompress > www/index.html
+          test -s www/index.html
+          cp manifest.webmanifest service-worker.js icon.svg www/
+          mkdir -p assets
+          base64 --decode assets/icon.png.b64 > assets/icon.png
+          file assets/icon.png
+          cp assets/icon.png www/assets-icon.png
+          echo "Web app size: $(wc -c < www/index.html) bytes"
+
+      - name: Install Capacitor packages
+        run: npm install --no-audit --no-fund
+
+      - name: Create the Android project
+        run: npx cap add android
+
+      - name: Mark touchscreen as optional for headsets
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          feature = '<uses-feature android:name="android.hardware.touchscreen" android:required="false" />'
+          if feature not in s:
+              s = s.replace("<application", feature + "\n    <application", 1)
+          p.write_text(s)
+          PY
+
+      - name: Generate Android launcher icons
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1b1a20' --iconBackgroundColorDark '#1b1a20'
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Nova APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nova-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
