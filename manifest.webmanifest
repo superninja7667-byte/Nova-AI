@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Nova — Sonic AI",
+  "name": "Nova — AI workspace",
   "short_name": "Nova",
-  "description": "Nova AI workspace powered by Sonic local AI.",
+  "description": "Nova AI workspace with local on-device AI.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,6 +10,6 @@
   "theme_color": "#17171b",
   "orientation": "any",
   "icons": [
-    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {"src":"./icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
   ]
 }
