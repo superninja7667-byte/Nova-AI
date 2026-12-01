@@ -1,37 +1,30 @@
-# Nova — Sonic AI
+# Nova — AI workspace
 
-Nova is a browser-based AI workspace. Sonic runs an open-weight language model locally in the browser through WebLLM and WebGPU; it does not call an AI inference API.
+Nova is a browser-based AI workspace with a Capacitor Android wrapper. Its on-device model runtime uses WebLLM and WebGPU; local inference does not require an AI inference API, but the first model download requires internet access and a compatible GPU.
 
-## Publish the website with GitHub Pages
+## Website
 
-Nova's complete website is in `index.html` at the root of the `main` branch.
+The app source is bundled into `app/parts/` as a gzip/base64 payload. The root `index.html` unpacks it in modern browsers. This keeps the repository upload lightweight while leaving the full source available to the Android build.
 
-In the repository, open **Settings → Pages** and choose:
-
-1. **Source:** Deploy from a branch
-2. **Branch:** `main`
-3. **Folder:** `/(root)`
-4. Press **Save**
-
-GitHub will then publish this repository at:
-
+GitHub Pages URL (after Pages is enabled for this repository):
 https://superninja7667-byte.github.io/Nova-AI/
 
-This repository uses branch publishing instead of a GitHub Actions deployment workflow. That avoids the earlier `configure-pages` error when the repository's Pages site has not been created yet.
+## Build an Android APK
 
-## Sonic local AI requirements
+1. Open **Actions → Build Nova APK**.
+2. Run the workflow (it also runs automatically after updates to `main`).
+3. When successful, open the run and download the **Nova-APK** artifact.
+4. Extract `app-debug.apk` and install it on Android / Meta Quest using SideQuest, Meta Quest Developer Hub, or ADB.
 
-- A secure HTTPS website (GitHub Pages provides HTTPS).
-- Browser support for WebGPU.
-- Internet access for the first download of the local model and runtime.
-- Sufficient device GPU memory.
+The workflow decompresses the exact app source into Capacitor's `www` folder, creates the Android project, and builds the debug APK. The launcher icon is generated from the pixel-art hat in `assets/icon.png.b64`.
 
-After the model is downloaded, inference runs on the user's device. Device capability varies; Nova checks WebGPU before trying to load the model. Model weights are downloaded by WebLLM when the selected model is initialized.
+## Sonic / local model notes
 
-## Installable web app
-
-Nova includes a web app manifest and a small service worker for caching the app shell. The service worker does not cache large model weights; WebLLM manages model caching in browser storage.
+- WebGPU must be available in the browser or Android WebView.
+- The first model load downloads model weights and runtime resources.
+- Model weights are managed by WebLLM and are not embedded in this repository.
+- WebGPU support inside Quest's Android WebView has not yet been verified; use the HTTPS website in Quest Browser if the native wrapper does not expose WebGPU.
 
 ## Development
 
-Edit `index.html` and push changes to `main`. GitHub Pages will publish changes from the root of the branch.
+Edit the source payload and build workflow as needed. The APK workflow reads all `app/parts/part-*.b64` segments in lexical order.
