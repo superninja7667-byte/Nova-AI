@@ -5,10 +5,9 @@ on:
     branches: [main]
     paths:
       - "index.html"
-      - "app/parts/**"
       - "package.json"
       - "capacitor.config.json"
-      - ".github/workflows/build-apk.yml"
+      - "assets/icon.png.b64"
   workflow_dispatch:
 
 permissions:
@@ -41,27 +40,23 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Rebuild the web app bundle
+      - name: Prepare Nova web app and icon
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p www
-          cat app/parts/part-*.b64 | tr -d ' \r\n\t' | base64 --decode | gzip --decompress > www/index.html
-          test -s www/index.html
-          cp manifest.webmanifest service-worker.js icon.svg www/
-          mkdir -p assets
+          mkdir -p www assets
+          cp index.html www/index.html
           base64 --decode assets/icon.png.b64 > assets/icon.png
           file assets/icon.png
-          cp assets/icon.png www/assets-icon.png
-          echo "Web app size: $(wc -c < www/index.html) bytes"
+          echo "Nova HTML size: $(wc -c < www/index.html) bytes"
 
       - name: Install Capacitor packages
         run: npm install --no-audit --no-fund
 
-      - name: Create the Android project
+      - name: Create Android project
         run: npx cap add android
 
-      - name: Mark touchscreen as optional for headsets
+      - name: Mark touchscreen as optional for VR headsets
         shell: bash
         run: |
           python3 - <<'PY'
@@ -70,11 +65,14 @@ jobs:
           s = p.read_text()
           feature = '<uses-feature android:name="android.hardware.touchscreen" android:required="false" />'
           if feature not in s:
-              s = s.replace("<application", feature + "\n    <application", 1)
+              marker = "<application"
+              if marker not in s:
+                  raise SystemExit("Could not find <application> in AndroidManifest.xml")
+              s = s.replace(marker, feature + "\n    " + marker, 1)
           p.write_text(s)
           PY
 
-      - name: Generate Android launcher icons
+      - name: Generate Nova launcher icons
         run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1b1a20' --iconBackgroundColorDark '#1b1a20'
 
       - name: Sync Capacitor
