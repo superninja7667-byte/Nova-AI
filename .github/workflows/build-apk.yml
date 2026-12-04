@@ -1,13 +1,6 @@
 name: Build Nova APK
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "index.html"
-      - "package.json"
-      - "capacitor.config.json"
-      - "assets/icon.png.b64"
   workflow_dispatch:
 
 permissions:
@@ -40,15 +33,17 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Prepare Nova web app and icon
+      - name: Rebuild the web app bundle
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p www assets
-          cp index.html www/index.html
+          mkdir -p www
+          cat app/parts/part-*.b64 | tr -d ' \r\n\t' | base64 --decode | gzip --decompress > www/index.html
+          test -s www/index.html
+          cp manifest.webmanifest service-worker.js icon.svg www/
           base64 --decode assets/icon.png.b64 > assets/icon.png
-          file assets/icon.png
-          echo "Nova HTML size: $(wc -c < www/index.html) bytes"
+          cp assets/icon.png www/assets-icon.png
+          echo "Web app size: $(wc -c < www/index.html) bytes"
 
       - name: Install Capacitor packages
         run: npm install --no-audit --no-fund
@@ -56,7 +51,7 @@ jobs:
       - name: Create Android project
         run: npx cap add android
 
-      - name: Mark touchscreen as optional for VR headsets
+      - name: Mark touchscreen as optional for headsets
         shell: bash
         run: |
           python3 - <<'PY'
@@ -65,14 +60,11 @@ jobs:
           s = p.read_text()
           feature = '<uses-feature android:name="android.hardware.touchscreen" android:required="false" />'
           if feature not in s:
-              marker = "<application"
-              if marker not in s:
-                  raise SystemExit("Could not find <application> in AndroidManifest.xml")
-              s = s.replace(marker, feature + "\n    " + marker, 1)
+              s = s.replace("<application", feature + "\n    <application", 1)
           p.write_text(s)
           PY
 
-      - name: Generate Nova launcher icons
+      - name: Generate Android launcher icons
         run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1b1a20' --iconBackgroundColorDark '#1b1a20'
 
       - name: Sync Capacitor
